@@ -9,6 +9,7 @@ import DotGrid from '../components/fx/DotGrid.vue'
 import RevealOnScroll from '../components/fx/RevealOnScroll.vue'
 import { fetchDistrictStats, fetchHeatmap, fetchOverview, fetchYearlyStats } from '../api/endpoints'
 import { fmtNumber } from '../utils/format'
+import { chartPalette } from '../utils/echartsTheme'
 
 const router = useRouter()
 const loading = ref(true)
@@ -58,7 +59,7 @@ onMounted(load)
 
 const toolbox = {
   right: 4, top: 0,
-  feature: { saveAsImage: { title: '保存图片', pixelRatio: 2, backgroundColor: '#fff' } }
+  feature: { saveAsImage: { title: '保存图片', pixelRatio: 2, backgroundColor: '#ffffff' } }
 }
 
 const districtOption = computed(() => {
@@ -76,12 +77,12 @@ const districtOption = computed(() => {
       type: 'bar', name: '均价',
       data: rows.map(r => r.avg_unit_price),
       barWidth: 14,
-      itemStyle: { color: '#2f6fed', borderRadius: [0, 4, 4, 0] },
-      label: { show: true, position: 'right', formatter: p => fmtNumber(Math.round(p.value)), fontSize: 10, color: '#606266' },
+      itemStyle: { color: chartPalette.primary, borderRadius: [0, 4, 4, 0] },
+      label: { show: true, position: 'right', formatter: p => fmtNumber(Math.round(p.value)), fontSize: 10, color: chartPalette.secondary },
       markLine: {
         symbol: 'none', silent: true,
-        lineStyle: { color: '#909399', type: 'dashed' },
-        label: { formatter: '全市均值', fontSize: 10, color: '#909399' },
+        lineStyle: { color: chartPalette.secondary, type: 'dashed' },
+        label: { formatter: '全市均值', fontSize: 10, color: chartPalette.secondary },
         data: [{ type: 'average' }]
       }
     }]
@@ -102,7 +103,7 @@ const heatmapOption = computed(() => {
       dimension: 3, min: lo, max: hi,
       orient: 'horizontal', left: 'center', bottom: 4,
       text: ['高', '低'], textStyle: { fontSize: 10 }, itemWidth: 10, itemHeight: 80,
-      inRange: { color: ['#313695', '#4575b4', '#74add1', '#abd9e9', '#fee090', '#f46d43', '#d73027'] }
+      inRange: { color: ['#285f73', '#6f9baa', '#b8c7c9', '#ead7bc', '#d9a07d', '#bd6752', '#a3322b'] }
     },
     series: [{
       type: 'scatter', symbolSize: 4,
@@ -123,15 +124,15 @@ const yearlyOption = computed(() => ({
     { type: 'value', name: '均价（元/㎡）', nameTextStyle: { fontSize: 11 }, axisLabel: { formatter: v => (v / 10000).toFixed(0) + '万' } }
   ],
   series: [
-    { name: '成交量', type: 'bar', data: yearly.value.map(r => r.count), barWidth: 22, itemStyle: { color: '#d9e3f8', borderRadius: [4, 4, 0, 0] }, yAxisIndex: 0 },
+    { name: '成交量', type: 'bar', data: yearly.value.map(r => r.count), barWidth: 22, itemStyle: { color: '#e8ded1', borderRadius: [4, 4, 0, 0] }, yAxisIndex: 0 },
     {
       name: '均价', type: 'line', smooth: true, symbolSize: 6,
       data: yearly.value.map(r => r.avg_unit_price),
-      itemStyle: { color: '#f5222d' }, yAxisIndex: 1,
+      itemStyle: { color: chartPalette.primary }, yAxisIndex: 1,
       markLine: {
         symbol: 'none', silent: true,
-        lineStyle: { color: '#faad14', type: 'dashed' },
-        label: { formatter: '2017 政策节点', position: 'insideEndTop', distance: 4, fontSize: 10, color: '#faad14' },
+        lineStyle: { color: chartPalette.warning, type: 'dashed' },
+        label: { formatter: '2017 政策节点', position: 'insideEndTop', distance: 4, fontSize: 10, color: chartPalette.warning },
         data: [{ xAxis: '2017' }]
       }
     }
@@ -168,38 +169,38 @@ function onDistrictClick(params) {
 
     <div class="grid grid-4">
       <RevealOnScroll :delay="0">
-        <StatCard label="房源总数" :value="overview?.count || 0" unit="条" :hint="overviewError ? '概览接口加载失败' : '清洗后有效样本'" />
+        <StatCard label="房源总数" :value="overview?.count || 0" unit="条" :loading="loading" :unavailable="overviewError" :hint="overviewError ? '概览接口加载失败' : '清洗后有效样本'" />
       </RevealOnScroll>
       <RevealOnScroll :delay="60">
-        <StatCard label="平均单价" :value="Math.round(overview?.avg_unit_price || 0)" unit="元/㎡" :hint="overviewError ? '概览接口加载失败' : '全样本算术平均'" accent="#13c2c2" />
+        <StatCard label="平均单价" :value="Math.round(overview?.avg_unit_price || 0)" unit="元/㎡" :loading="loading" :unavailable="overviewError" :hint="overviewError ? '概览接口加载失败' : '全样本算术平均'" accent="var(--color-info)" />
       </RevealOnScroll>
       <RevealOnScroll :delay="120">
-        <StatCard label="平均总价" :value="Number(overview?.avg_total_price || 0)" :decimals="1" unit="万" :hint="overviewError ? '概览接口加载失败' : '全样本算术平均'" accent="#faad14" />
+        <StatCard label="平均总价" :value="Number(overview?.avg_total_price || 0)" :decimals="1" unit="万" :loading="loading" :unavailable="overviewError" :hint="overviewError ? '概览接口加载失败' : '全样本算术平均'" accent="var(--color-warning)" />
       </RevealOnScroll>
       <RevealOnScroll :delay="180">
-        <StatCard label="覆盖区域" :value="overview?.districts || 0" unit="个" :hint="overviewError ? '概览接口加载失败' : '含亦庄经开区'" accent="#8172b3" />
+        <StatCard label="覆盖区域" :value="overview?.districts || 0" unit="个" :loading="loading" :unavailable="overviewError" :hint="overviewError ? '概览接口加载失败' : '含亦庄经开区'" accent="var(--color-purple)" />
       </RevealOnScroll>
     </div>
 
     <div class="grid grid-2 mt-16">
       <RevealOnScroll :delay="80">
-        <ChartCard title="各区二手房均价" :loading="loading" :error="districtError" :empty="!districts.length"
+        <ChartCard title="各区二手房均价" summary="按区域比较成交均价；点击柱形可下钻查看该区域房源明细。" :loading="loading" :error="districtError" :empty="!districts.length"
                    @retry="load">
-          <BaseChart :option="districtOption" height="360px" @chart-click="onDistrictClick" />
+          <BaseChart :option="districtOption" height="340px" aria-label="北京各区二手房平均单价柱状图，点击区域可查看房源明细" @chart-click="onDistrictClick" />
         </ChartCard>
       </RevealOnScroll>
       <RevealOnScroll :delay="140">
-        <ChartCard title="房价空间分布" :loading="loading" :error="heatmapError" :empty="!heatmap.length"
+        <ChartCard title="房价空间分布" summary="每个点代表一条成交记录，颜色越暖表示单价越高；色带按 p2—p98 截取以抑制极端值。" :loading="loading" :error="heatmapError" :empty="!heatmap.length"
                    @retry="load">
-          <BaseChart :option="heatmapOption" height="360px" />
+          <BaseChart :option="heatmapOption" height="340px" aria-label="北京二手房成交单价经纬度散点热力图" />
         </ChartCard>
       </RevealOnScroll>
     </div>
 
     <RevealOnScroll :delay="100" class="mt-16 block-reveal">
-      <ChartCard title="年度成交量与均价趋势" :loading="loading" :error="yearlyError" :empty="!yearly.length"
+      <ChartCard title="年度成交量与均价趋势" summary="柱形表示年度成交量，折线表示平均单价；双轴用于观察量价关系，不表示二者等比例变化。" :loading="loading" :error="yearlyError" :empty="!yearly.length"
                  @retry="load">
-        <BaseChart :option="yearlyOption" height="300px" />
+        <BaseChart :option="yearlyOption" height="300px" aria-label="2011 至 2017 年北京二手房成交量与平均单价趋势图" />
       </ChartCard>
     </RevealOnScroll>
 
@@ -211,13 +212,13 @@ function onDistrictClick(params) {
 
 <style scoped>
 .hero {
-  position: relative; overflow: hidden; padding: 22px 24px;
-  background: linear-gradient(120deg, #f2f6ff 0%, #ffffff 55%);
+  position: relative; overflow: hidden; padding: 24px;
+  background: linear-gradient(120deg, #fbf8f2 0%, #ffffff 62%);
   border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-4); box-shadow: var(--shadow-card);
 }
 .hero-content { position: relative; z-index: 1; }
-.note-card { font-size: 12px; color: var(--text-secondary); padding: 12px 18px; }
-.error-banner { margin-bottom: var(--space-4); color: var(--color-danger); display: flex; align-items: center; gap: 8px; }
+.note-card { font-size: 12px; color: var(--text-secondary); padding: 12px 18px; line-height: 1.7; }
 .block-reveal { display: block; }
+@media (max-width: 640px) { .hero { padding: 18px 16px; } }
 </style>

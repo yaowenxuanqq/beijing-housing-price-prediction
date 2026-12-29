@@ -6,6 +6,7 @@ import BaseChart from '../components/BaseChart.vue'
 import { fetchCurrentModel, fetchModelMetrics } from '../api/endpoints'
 import { useAsync } from '../composables/useAsync'
 import { fmtNumber, fmtR2, fmtPct } from '../utils/format'
+import { chartPalette } from '../utils/echartsTheme'
 
 const experiment = ref('ES3_time_ratio')
 const modelInfo = ref(null)
@@ -87,18 +88,18 @@ const compareOption = computed(() => {
   const base = baseRows.value.filter(r => !r.isBaseline)
   const tuned = tunedRows.value
   return {
-    toolbox: { right: 4, top: 0, feature: { saveAsImage: { title: '保存图片', pixelRatio: 2, backgroundColor: '#fff' } } },
+    toolbox: { right: 4, top: 0, feature: { saveAsImage: { title: '保存图片', pixelRatio: 2, backgroundColor: '#ffffff' } } },
     grid: { left: 50, right: 20, top: 48, bottom: 28 },
     tooltip: { trigger: 'axis' },
     legend: { top: 0 },
     xAxis: { type: 'category', data: base.map(r => r.model) },
     yAxis: { type: 'value', min: -0.6, max: 1, name: 'R²（单价）' },
     series: [
-      { name: '基线参数', type: 'bar', data: base.map(r => r.r2_unit), itemStyle: { color: '#a0b4e8', borderRadius: [4, 4, 0, 0] } },
+      { name: '基线参数', type: 'bar', data: base.map(r => r.r2_unit), itemStyle: { color: '#d8cbbd', borderRadius: [4, 4, 0, 0] } },
       { name: '调参后', type: 'bar', data: base.map(r => {
           const t = tuned.find(x => x.model === r.model)
           return t ? t.r2_unit : null
-        }), itemStyle: { color: '#2f6fed', borderRadius: [4, 4, 0, 0] } }
+        }), itemStyle: { color: chartPalette.primary, borderRadius: [4, 4, 0, 0] } }
     ]
   }
 })
@@ -116,13 +117,19 @@ const runtimeOption = computed(() => {
       { type: 'value', name: 'ms', axisLabel: { formatter: v => Math.round(v) } }
     ],
     series: [
-      { name: '估价次数', type: 'bar', data: daily.map(x => x.count), barWidth: 16, itemStyle: { color: '#2f6fed', borderRadius: [4, 4, 0, 0] } },
-      { name: '平均耗时', type: 'line', yAxisIndex: 1, data: daily.map(x => x.avg_duration_ms), symbolSize: 6, lineStyle: { color: '#e6a23c' }, itemStyle: { color: '#e6a23c' } }
+      { name: '估价次数', type: 'bar', data: daily.map(x => x.count), barWidth: 16, itemStyle: { color: chartPalette.primary, borderRadius: [4, 4, 0, 0] } },
+      { name: '平均耗时', type: 'line', yAxisIndex: 1, data: daily.map(x => x.avg_duration_ms), symbolSize: 6, lineStyle: { color: chartPalette.warning }, itemStyle: { color: chartPalette.warning } }
     ]
   }
 })
 
 const stability = computed(() => metrics.value?.stability)
+const runtimeDaily = computed(() => modelInfo.value?.runtime?.recent_daily || [])
+const runtimeHasActivity = computed(() => runtimeDaily.value.some(item => Number(item.count || 0) > 0))
+const runtimeSummary = computed(() => {
+  const total = runtimeDaily.value.reduce((sum, item) => sum + Number(item.count || 0), 0)
+  return runtimeDaily.value.length ? `近 ${runtimeDaily.value.length} 天共完成 ${fmtNumber(total)} 次估价；柱形为次数，折线为平均耗时。` : '近期暂无估价请求。'
+})
 </script>
 
 <template>
@@ -154,11 +161,18 @@ const stability = computed(() => metrics.value?.stability)
         <div><span>文件指纹</span><b class="mono">{{ modelInfo.model?.model_sha256 ? modelInfo.model.model_sha256.slice(0, 12) : '-' }}</b></div>
       </div>
     </section>
-    <ChartCard v-if="modelInfo" title="近 7 天估价运行趋势" :loading="!modelInfo" :empty="!(modelInfo.runtime?.recent_daily || []).length" class="mt-16">
-      <BaseChart :option="runtimeOption" height="250px" />
+    <ChartCard v-if="modelInfo && runtimeHasActivity" title="近 7 天估价运行趋势" :summary="runtimeSummary" :loading="!modelInfo" :empty="!runtimeDaily.length" class="mt-16">
+      <BaseChart :option="runtimeOption" height="250px" aria-label="近七天估价次数与平均耗时趋势图" />
     </ChartCard>
+    <div v-if="modelInfo && !runtimeHasActivity" class="card runtime-empty mt-16">
+      <div>
+        <h3 class="card-title">近 7 天估价运行趋势</h3>
+        <p>{{ runtimeSummary }}</p>
+      </div>
+      <el-tag type="info" effect="plain">暂无近期请求</el-tag>
+    </div>
     <div class="toolbar card">
-      <el-radio-group v-model="experiment">
+      <el-radio-group v-model="experiment" class="experiment-switch" aria-label="选择模型实验">
         <el-radio-button v-for="e in experiments" :key="e.value" :value="e.value">{{ e.label }}</el-radio-button>
       </el-radio-group>
     </div>
@@ -173,14 +187,14 @@ const stability = computed(() => metrics.value?.stability)
       show-icon
     />
 
-    <div class="grid grid-2 mt-16" v-loading="loading">
-      <section class="card">
+    <div class="grid grid-2 models-grid mt-16" v-loading="loading">
+      <section class="card table-shell">
         <h3 class="card-title">基线参数结果</h3>
         <el-table :data="baseRows" stripe size="small" height="330">
           <el-table-column label="模型" width="120">
             <template #default="{ row }">
               {{ row.model }}
-              <el-tag v-if="row.model !== '朴素基线' && row.r2_unit === bestBaseR2" size="small" type="warning" effect="plain" style="margin-left: 4px">最优</el-tag>
+              <el-tag v-if="row.model !== '朴素基线' && row.r2_unit === bestBaseR2" size="small" type="warning" effect="plain" class="best-tag">{{ experiment === 'ES3_time_ratio' && row.model === '随机森林' ? '部署模型' : '本组最优' }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column label="R²（单价）" width="110" align="right">
@@ -195,14 +209,14 @@ const stability = computed(() => metrics.value?.stability)
         </el-table>
       </section>
 
-      <section class="card">
+      <section class="card table-shell">
         <h3 class="card-title">调参后结果</h3>
         <el-empty v-if="noTunedData" description="该实验未纳入调参范围（ES-4 仅作对照）" :image-size="70" />
         <el-table v-else :data="tunedRows" stripe size="small" height="330">
           <el-table-column label="模型" width="120">
             <template #default="{ row }">
               {{ row.model }}
-              <el-tag v-if="row.r2_unit === bestTunedR2" size="small" type="warning" effect="plain" style="margin-left: 4px">最优</el-tag>
+              <el-tag v-if="row.r2_unit === bestTunedR2" size="small" type="warning" effect="plain" class="best-tag">{{ experiment === 'ES3_time_ratio' && row.model === '随机森林' ? '部署模型' : '本组最优' }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column label="R²（单价）" width="100" align="right">
@@ -221,8 +235,8 @@ const stability = computed(() => metrics.value?.stability)
       </section>
     </div>
 
-    <ChartCard title="基线 vs 调参（R² 单价）" :loading="loading" :empty="!baseRows.length" class="mt-16">
-      <BaseChart :option="compareOption" height="340px" />
+    <ChartCard title="基线 vs 调参（R² 单价）" summary="比较同一实验下各模型调参前后的单价 R²；部署模型以 ES-3 时序 ratio 口径为准。" :loading="loading" :empty="!baseRows.length" class="mt-16">
+      <BaseChart :option="compareOption" height="340px" aria-label="各模型基线参数与调参后的单价 R 方对比图" />
     </ChartCard>
 
     <div class="card mt-16 stability" v-if="stability">
@@ -240,21 +254,35 @@ const stability = computed(() => metrics.value?.stability)
 </template>
 
 <style scoped>
-.toolbar { padding: 12px 16px; }
+.toolbar { padding: 12px 16px; overflow-x: auto; }
+.experiment-switch { display: flex; flex-wrap: nowrap; }
 .experiment-note { border-radius: var(--radius-md); }
-.stability { display: flex; align-items: center; justify-content: space-between; }
+.stability { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .big { font-size: 30px; font-weight: 700; color: var(--color-primary); margin: 4px 0; }
 .pm { font-size: 15px; color: var(--text-secondary); font-weight: 500; }
-.up { color: #67c23a; font-weight: 600; }
-.down { color: #f56c6c; font-weight: 600; }
+.up { color: var(--color-success); font-weight: 650; }
+.down { color: var(--color-danger); font-weight: 650; }
+.best-tag { margin-left: 4px; }
 .model-status { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 .status-main { display: flex; align-items: center; gap: 12px; }
-.status-orb { width: 12px; height: 12px; border-radius: 50%; background: #e6a23c; box-shadow: 0 0 0 5px rgba(230,162,60,.12); }
-.status-orb.ready { background: #67c23a; box-shadow: 0 0 0 5px rgba(103,194,58,.12); }
+.status-orb { width: 11px; height: 11px; border-radius: 50%; background: var(--color-warning); box-shadow: 0 0 0 5px var(--color-warning-soft); }
+.status-orb.ready { background: var(--color-success); box-shadow: 0 0 0 5px var(--color-success-soft); }
 .status-title { font-size: 14px; font-weight: 650; margin-bottom: 3px; }
-.status-grid { display: flex; gap: 24px; flex-wrap: wrap; }
+.status-grid { display: flex; gap: 22px; flex-wrap: wrap; }
 .status-grid > div { display: flex; flex-direction: column; gap: 3px; }
 .status-grid span { font-size: 11px; color: var(--text-muted); }
 .status-grid b { font-size: 13px; }
-.mono { font-family: var(--font-mono, Consolas, monospace); }
+.mono { font-family: var(--font-mono); }
+.runtime-empty { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.runtime-empty p { margin: 0; color: var(--text-secondary); font-size: 12px; }
+@media (max-width: 1180px) { .models-grid { grid-template-columns: 1fr; } }
+@media (max-width: 767px) {
+  .toolbar { overflow: visible; }
+  .experiment-switch { display: grid; grid-template-columns: 1fr; width: 100%; gap: 6px; }
+  .experiment-switch :deep(.el-radio-button) { width: 100%; }
+  .experiment-switch :deep(.el-radio-button__inner) { width: 100%; border: 1px solid var(--border-normal); border-radius: 7px; text-align: left; box-shadow: none; }
+  .experiment-switch :deep(.el-radio-button.is-active .el-radio-button__inner) { border-color: var(--color-primary); }
+  .status-grid { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 14px; }
+  .best-tag { margin: 3px 0 0; }
+}
 </style>

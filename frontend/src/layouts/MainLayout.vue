@@ -1,10 +1,11 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '../stores/app'
 
 const route = useRoute()
 const store = useAppStore()
+const mobileNavOpen = ref(false)
 
 const groups = [
   {
@@ -28,16 +29,17 @@ const groups = [
 
 const pageTitle = computed(() => route.meta.title || '')
 function refresh() { window.location.reload() }
+watch(() => route.fullPath, () => { mobileNavOpen.value = false })
 </script>
 
 <template>
   <div class="layout">
-    <aside class="sidebar">
+    <aside class="sidebar" aria-label="主导航">
       <div class="brand">
-        <div class="logo">BJ</div>
+        <div class="logo" aria-hidden="true">京</div>
         <div class="brand-text">
           <b>北京二手房</b>
-          <small>房价分析与预测</small>
+          <small>城市住房数据档案</small>
         </div>
       </div>
 
@@ -50,34 +52,43 @@ function refresh() { window.location.reload() }
             :to="item.path"
             class="nav-item"
             active-class="active"
+            :title="item.label"
+            :aria-label="item.label"
           >
-            <span class="nav-icon">{{ item.icon }}</span>
-            <span>{{ item.label }}</span>
+            <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>
+            <span class="nav-label">{{ item.label }}</span>
           </router-link>
         </template>
       </nav>
 
       <div class="sidebar-footer">
-        <div>数据区间 2011 – 2017</div>
-        <div>317,718 条成交记录</div>
-        <div class="sidebar-version">System v1.8 · Model v2</div>
+        <div class="archive-label">数据档案</div>
+        <div>北京 · 2011—2017</div>
+        <div>317,718 条清洗记录</div>
+        <div class="sidebar-version">v1.8 / ARCHIVE 01</div>
       </div>
     </aside>
 
     <div class="main">
       <header class="topbar">
         <div class="topbar-left">
+          <button class="menu-trigger" type="button" aria-label="打开导航菜单" @click="mobileNavOpen = true">
+            <span></span><span></span><span></span>
+          </button>
           <span class="crumb-root">北京二手房</span>
-          <span class="crumb-separator">/</span>
+          <span class="crumb-separator" aria-hidden="true">/</span>
           <span class="topbar-title">{{ pageTitle }}</span>
         </div>
         <div class="topbar-right">
-          <span class="context-pill">北京 · 2011–2017</span>
-          <el-tag size="small" type="success" effect="plain">模型 {{ store.modelVersion }}</el-tag>
-          <span class="muted model-note">随机森林 · ratio 口径</span>
-          <el-button size="small" plain @click="refresh">刷新页面</el-button>
+          <div class="model-state" title="当前部署模型">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span class="model-label">模型</span>
+            <b>{{ store.modelVersion }}</b>
+          </div>
+          <el-button size="small" plain @click="refresh">刷新数据</el-button>
         </div>
       </header>
+
       <main class="content">
         <router-view v-slot="{ Component, route: currentRoute }">
           <transition name="page" mode="out-in">
@@ -86,83 +97,147 @@ function refresh() { window.location.reload() }
         </router-view>
       </main>
     </div>
+
+    <el-drawer
+      v-model="mobileNavOpen"
+      direction="ltr"
+      size="min(86vw, 320px)"
+      :with-header="false"
+      class="mobile-nav-drawer"
+    >
+      <div class="mobile-nav-head">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">京</div>
+          <div class="brand-text">
+            <b>北京二手房</b>
+            <small>城市住房数据档案</small>
+          </div>
+        </div>
+        <button class="drawer-close" type="button" aria-label="关闭导航菜单" @click="mobileNavOpen = false">×</button>
+      </div>
+      <nav class="nav mobile-nav" aria-label="移动端主导航">
+        <template v-for="group in groups" :key="group.title">
+          <div class="nav-group">{{ group.title }}</div>
+          <router-link
+            v-for="item in group.items"
+            :key="item.path"
+            :to="item.path"
+            class="nav-item"
+            active-class="active"
+            :aria-label="item.label"
+          >
+            <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>
+            <span>{{ item.label }}</span>
+          </router-link>
+        </template>
+      </nav>
+      <div class="mobile-archive-note">北京 · 2011—2017<br>317,718 条清洗成交记录</div>
+    </el-drawer>
   </div>
 </template>
 
 <style scoped>
-.layout { display: flex; height: 100vh; overflow: hidden; }
+.layout { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
 .sidebar {
-  width: 220px; flex: 0 0 220px; background: var(--bg-sidebar);
-  display: flex; flex-direction: column; color: #c0c4cc;
+  width: var(--sidebar-width); flex: 0 0 var(--sidebar-width);
+  background:
+    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px) 0 0 / 24px 24px,
+    var(--bg-sidebar);
+  display: flex; flex-direction: column; color: var(--text-on-dark);
+  border-right: 1px solid rgba(255,255,255,.06);
 }
-.brand { display: flex; align-items: center; gap: 10px; padding: 20px 18px 18px; }
+.brand { display: flex; align-items: center; gap: 11px; padding: 22px 18px 20px; }
 .logo {
-  width: 38px; height: 38px; border-radius: 11px;
-  background: linear-gradient(145deg, #4f83ff 0%, var(--color-primary) 55%, #2457c8 100%);
-  box-shadow: 0 7px 18px rgba(47, 111, 237, .30);
-  color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center;
-  letter-spacing: -.04em;
+  width: 40px; height: 40px; flex: 0 0 40px; border-radius: 8px;
+  background: var(--color-primary); border: 1px solid rgba(255,255,255,.16);
+  color: #fff; font-family: serif; font-size: 21px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
 }
-.brand-text { display: flex; flex-direction: column; line-height: 1.3; }
-.brand-text b { color: #fff; font-size: 15px; }
-.brand-text small { color: #8a94a6; font-size: 11px; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.35; min-width: 0; }
+.brand-text b { color: var(--text-on-dark); font-size: 15px; letter-spacing: .04em; }
+.brand-text small { color: var(--text-on-dark-muted); font-size: 10px; letter-spacing: .08em; }
 .nav { padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
 .nav-group {
-  padding: 14px 14px 6px; font-size: 11px; letter-spacing: 1px;
-  color: #6b7688;
+  padding: 15px 13px 7px; color: var(--text-on-dark-muted);
+  font-size: 10px; font-weight: 600; letter-spacing: .16em;
 }
 .nav-item {
-  position: relative;
-  display: flex; align-items: center; gap: 10px; padding: 10px 14px;
-  color: #c0c4cc; text-decoration: none; border-radius: 8px; font-size: 14px;
-  transition: background .2s, color .2s;
+  position: relative; display: flex; align-items: center; gap: 11px;
+  min-height: 42px; padding: 10px 13px; border-radius: 7px;
+  color: var(--text-on-dark-muted); text-decoration: none; font-size: 14px;
+  transition: background .18s ease, color .18s ease;
 }
-.nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
-.nav-item.active { background: var(--color-primary); color: #fff; }
+.nav-item:hover { background: rgba(255,255,255,.055); color: var(--text-on-dark); }
+.nav-item.active { background: rgba(255,255,255,.09); color: #fff; }
 .nav-item.active::before {
-  content: ''; position: absolute; left: -10px; top: 9px; bottom: 9px; width: 3px;
-  border-radius: 2px; background: #8fb0ff;
+  content: ''; position: absolute; left: 0; top: 9px; bottom: 9px;
+  width: 3px; border-radius: 2px; background: var(--color-primary);
 }
-.nav-icon { width: 16px; text-align: center; opacity: .9; }
+.nav-icon { width: 17px; text-align: center; color: #d8d2ca; }
+.nav-item.active .nav-icon { color: #e48a78; }
 .sidebar-footer {
-  margin-top: auto; padding: 16px 18px; font-size: 11px; line-height: 1.8;
-  color: #758196; border-top: 1px solid rgba(255,255,255,.06);
+  margin-top: auto; padding: 16px 18px 18px; font-size: 11px; line-height: 1.8;
+  color: var(--text-on-dark-muted); border-top: 1px solid rgba(255,255,255,.07);
 }
-.sidebar-version { margin-top: 5px; color: #586579; }
+.archive-label { color: #fff; font-weight: 600; letter-spacing: .12em; }
+.sidebar-version { margin-top: 6px; color: #8f999e; font-family: var(--font-mono); }
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .topbar {
-  height: 58px; flex: 0 0 58px; background: rgba(255,255,255,.9);
-  backdrop-filter: blur(14px); border-bottom: 1px solid var(--border-subtle);
-  display: flex; align-items: center; justify-content: space-between; padding: 0 24px;
+  height: var(--topbar-height); flex: 0 0 var(--topbar-height);
+  background: rgba(255,255,255,.88); backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 24px;
   position: relative; z-index: 20;
 }
 .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .crumb-root { color: var(--text-muted); font-size: var(--font-13); }
-.crumb-separator { color: #c5cad3; font-size: 12px; }
-.topbar-title { font-size: var(--font-14); font-weight: 650; }
-.topbar-right { display: flex; align-items: center; gap: 10px; }
-.context-pill {
-  padding: 4px 9px; border-radius: 999px; background: var(--bg-page);
-  color: var(--text-secondary); font-size: 11px; border: 1px solid var(--border-subtle);
+.crumb-separator { color: var(--border-strong); font-size: 12px; }
+.topbar-title { font-size: var(--font-14); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar-right { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.model-state {
+  display: flex; align-items: center; gap: 7px; padding: 5px 10px;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-pill);
+  background: var(--bg-surface-alt); font-size: 11px; color: var(--text-secondary);
 }
+.model-state b { color: var(--text-primary); font-family: var(--font-mono); font-weight: 600; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-success); }
+.menu-trigger {
+  display: none; width: 34px; height: 34px; padding: 8px; border: 1px solid var(--border-subtle);
+  border-radius: 7px; background: var(--bg-card); cursor: pointer;
+}
+.menu-trigger span { display: block; height: 1.5px; background: var(--text-primary); margin: 4px 0; }
+.mobile-nav-head { display: flex; align-items: flex-start; justify-content: space-between; background: var(--bg-sidebar); margin: -20px -20px 0; }
+.mobile-nav-head .brand { padding-right: 8px; }
+.drawer-close { width: 34px; height: 34px; margin: 20px 14px 0 0; border: 0; background: transparent; color: #fff; font-size: 25px; cursor: pointer; }
+.mobile-nav { background: var(--bg-sidebar); margin: 0 -20px; min-height: calc(100vh - 128px); }
+.mobile-archive-note { margin: 16px -20px -20px; padding: 16px 20px; background: #172026; color: var(--text-on-dark-muted); font-size: 11px; line-height: 1.8; }
 .content { flex: 1; overflow: auto; scroll-behavior: smooth; }
-.page-enter-active, .page-leave-active { transition: opacity .22s ease, transform .22s ease; }
-.page-enter-from { opacity: 0; transform: translateY(7px); }
-.page-leave-to { opacity: 0; transform: translateY(-4px); }
+.page-enter-active, .page-leave-active { transition: opacity .2s ease, transform .2s ease; }
+.page-enter-from { opacity: 0; transform: translateY(5px); }
+.page-leave-to { opacity: 0; transform: translateY(-3px); }
 
-@media (max-width: 1180px) {
-  .model-note, .context-pill { display: none; }
-}
-@media (max-width: 1024px) {
-  .sidebar { width: 64px; flex-basis: 64px; }
-  .brand-text, .nav-item span:last-child, .nav-group, .sidebar-footer { display: none; }
-  .brand { justify-content: center; padding: 16px 0; }
+@media (max-width: 1024px) and (min-width: 768px) {
+  .sidebar { width: var(--sidebar-compact); flex-basis: var(--sidebar-compact); }
+  .brand { justify-content: center; padding: 18px 0 16px; }
+  .brand-text, .nav-label, .nav-group, .sidebar-footer { display: none; }
+  .nav { padding: 10px; }
   .nav-item { justify-content: center; padding: 12px 0; }
+  .nav-item.active::before { left: -10px; }
   .topbar { padding: 0 16px; }
 }
-@media (max-width: 640px) {
-  .crumb-root, .crumb-separator, .topbar-right .muted { display: none; }
-  .topbar-right { gap: 6px; }
+@media (max-width: 767px) {
+  .sidebar { display: none; }
+  .menu-trigger { display: block; }
+  .topbar { height: 56px; flex-basis: 56px; padding: 0 12px; }
+  .crumb-root, .crumb-separator { display: none; }
+  .model-label, .topbar-right .el-button { display: none; }
+  .model-state { padding: 4px 8px; max-width: 150px; }
+  .model-state b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .content { scroll-padding-top: 8px; }
+}
+@media (max-width: 390px) {
+  .model-state { display: none; }
+  .topbar-title { font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .page-enter-active, .page-leave-active { transition: none; }

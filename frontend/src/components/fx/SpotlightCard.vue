@@ -38,15 +38,9 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 <style scoped>
 .spotlight { position: relative; overflow: hidden; }
 .spotlight::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(circle 260px at var(--mx, -999px) var(--my, -999px),
-              rgba(47, 111, 237, .11), transparent 65%);
-  opacity: 0;
-  transition: opacity .25s ease;
-  z-index: 0;
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle 240px at var(--mx, -999px) var(--my, -999px), rgba(181, 71, 50, .08), transparent 66%);
+  opacity: 0; transition: opacity .25s ease; z-index: 0;
 }
 .spotlight:hover::before { opacity: 1; }
 .spotlight > :deep(*) { position: relative; z-index: 1; }

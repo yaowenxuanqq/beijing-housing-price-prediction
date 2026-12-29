@@ -4,7 +4,8 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   option: { type: Object, required: true },
-  height: { type: String, default: '320px' }
+  height: { type: String, default: '320px' },
+  ariaLabel: { type: String, default: '数据可视化图表' }
 })
 const emit = defineEmits(['chart-click'])
 
@@ -55,20 +56,15 @@ onBeforeUnmount(() => {
     <span class="fallback-title">图表初始化失败</span>
     <span class="fallback-text">请刷新页面后重试</span>
   </div>
-  <div v-else ref="el" :style="{ height, width: '100%' }" />
+  <div v-else ref="el" class="chart-canvas" role="img" :aria-label="ariaLabel" :style="{ height, width: '100%' }" />
 </template>
 
 <style scoped>
+.chart-canvas { min-width: 0; }
 .chart-fallback {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: var(--text-secondary);
-  background: #fafbfc;
-  border: 1px dashed var(--border-subtle);
-  border-radius: var(--radius-sm);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; color: var(--text-secondary); background: var(--bg-surface-alt);
+  border: 1px dashed var(--border-subtle); border-radius: var(--radius-sm);
 }
 .fallback-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .fallback-text { font-size: 12px; }
